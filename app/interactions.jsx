@@ -1,10 +1,40 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, ImageIcon, Menu, X } from "lucide-react";
-import { email, navigation } from "./content";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowLeft, ArrowRight, Menu, X } from "lucide-react";
 
-export function Navigation() {
+export function LatestNews({ href, text }) {
+  const [visibleLength, setVisibleLength] = useState(0);
+
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setVisibleLength(text.length);
+      return;
+    }
+
+    let length = 0;
+    const typing = window.setInterval(() => {
+      length += 1;
+      setVisibleLength(length);
+      if (length >= text.length) window.clearInterval(typing);
+    }, 48);
+
+    return () => window.clearInterval(typing);
+  }, [text]);
+
+  return (
+    <a className="announcement-news" href={href} aria-label={`آخرین اخبار، ${text}`}>
+      <strong aria-hidden="true">آخرین اخبار</strong>
+      <span className="announcement-headline" aria-hidden="true">
+        <span className="announcement-headline-size">{text}</span>
+        <span className={visibleLength < text.length ? "announcement-headline-text is-typing" : "announcement-headline-text"}>{text.slice(0, visibleLength)}</span>
+      </span>
+    </a>
+  );
+}
+
+export function Navigation({ navigation }) {
   const [open, setOpen] = useState(false);
   const toggle = useRef(null);
 
@@ -19,7 +49,9 @@ export function Navigation() {
         {open ? <X /> : <Menu />}
       </button>
       <nav aria-label="منوی اصلی" id="navigation" className={open ? "navigation is-open" : "navigation"}>
-        {navigation.map(({ label, hash }) => (
+        {navigation.map(({ label, hash }) => hash === "#statistics" ? (
+          <Link href="/statistics" key={hash} onClick={() => setOpen(false)}>{label}</Link>
+        ) : (
           <a href={hash} key={hash} onClick={() => setOpen(false)}>{label}</a>
         ))}
       </nav>
@@ -33,10 +65,8 @@ export function Spotlight({ slides }) {
   const step = (direction) => setIndex((current) => (current + direction + slides.length) % slides.length);
 
   return (
-    <section className="spotlight" aria-label="رویدادهای منتخب">
-      <div className="spotlight-image grid place-items-center" aria-hidden="true">
-        <ImageIcon size={52} strokeWidth={1.25} />
-      </div>
+    <section id="events" className="spotlight" aria-label="رویدادهای منتخب">
+      <div className="spotlight-image photo-placeholder" aria-hidden="true" />
       <div className="spotlight-caption">
         <div aria-live="polite" className="spotlight-copy">
           <a href={`#${slide.id}`}><strong>{slide.label}:</strong> {slide.title}</a>
@@ -53,10 +83,10 @@ export function Spotlight({ slides }) {
   );
 }
 
-export function ServiceDetail({ title, detail, action = "ورود به صفحه", children }) {
+export function ServiceDetail({ id, title, detail, action = "ورود به صفحه", email, children }) {
   const dialog = useRef(null);
   const trigger = useRef(null);
-  const labelId = title.replaceAll(" ", "-");
+  const labelId = `${id}-title`;
 
   return (
     <>

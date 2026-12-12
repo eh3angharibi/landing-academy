@@ -1,11 +1,11 @@
 import { assetPath } from "./asset-path";
 import "./globals.css";
-import { brand } from "./content";
+import defaults from "../content/site.json";
 
 export const metadata = {
-  title: brand,
-  description: "معرفی مرکز رشد و توسعه مدیریت، خدمات توسعه مدیران و اخبار دوره‌ها و رویدادها.",
-  icons: { icon: assetPath("/media/mark.png") },
+  title: defaults.identity.brand,
+  description: defaults.identity.metaDescription,
+  icons: { icon: { url: assetPath("/media/logo.svg"), type: "image/svg+xml" } },
 };
 
 export default function RootLayout({ children }) {
