@@ -38,7 +38,9 @@ export function getDatabase() {
 
 export function readPublishedContent() {
   const { revision, document } = getDatabase().prepare("SELECT revision, document FROM content WHERE id = 1").get();
-  return { revision, content: JSON.parse(document) };
+  const content = JSON.parse(document);
+  content.pages ??= defaults.pages ?? [];
+  return { revision, content };
 }
 
 export function publishContent(content, revision) {

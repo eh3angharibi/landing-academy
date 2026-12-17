@@ -1,9 +1,24 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpLeft, Download, LockKeyhole, LogOut, Plus, Save, Trash2 } from "lucide-react";
+import { flushSync } from "react-dom";
+import {
+  ArrowDown, ArrowUp, ArrowUpLeft, Bell, BookOpen, Boxes, BriefcaseBusiness,
+  Contact, Download, Eye, FolderTree, House, LayoutGrid, LockKeyhole,
+  LogOut, Menu, Newspaper, PenLine, Plus, Save, Star, Trash2, X,
+} from "lucide-react";
 import { getField, maxItems, sections, setField } from "../../content/schema";
+import { newsPath, pagePath, slugFromTitle } from "../../content/structure";
+import { NewsArticle, PageArticle } from "../published-content";
+import { Field } from "./field";
+import { PageBuilder } from "./page-builder";
 import styles from "./panel.module.css";
+
+const sectionIcons = {
+  identity: House, pages: FolderTree, stories: Star, photoReports: Newspaper, navigation: Menu,
+  quickLinks: LayoutGrid, services: BriefcaseBusiness, notices: Bell, note: PenLine,
+  collections: BookOpen, managementServices: Boxes, footer: Contact,
+};
 
 async function submit(operation, data) {
   try {
@@ -55,22 +70,22 @@ export function Login() {
   );
 }
 
-function Field({ field, path, value, onChange, invalid }) {
-  const id = `field-${path.replace(".", "-")}`;
-  const props = { id, value, onChange: (event) => onChange(path, event.target.value), "aria-invalid": invalid || undefined, required: !field.optional };
+function ContentPreview({ page, item, site }) {
+  const dialog = useRef(null);
+  const [open, setOpen] = useState(false);
   return (
-    <label className={styles.field} htmlFor={id}>
-      <span>{field.label} {field.optional && <small>اختیاری</small>}</span>
-      {field.choices ? (
-        <select {...props}>
-          {Object.entries(field.choices).map(([key, caption]) => <option key={key} value={key}>{caption}</option>)}
-        </select>
-      ) : field.type === "textarea" ? (
-        <textarea {...props} maxLength={field.limit} dir="auto" rows={4} />
-      ) : (
-        <input {...props} maxLength={field.limit} type={field.type} dir={["email", "tel", "date"].includes(field.type) ? "ltr" : "auto"} />
-      )}
-    </label>
+    <>
+      <button className={styles.secondary} onClick={() => { setOpen(true); dialog.current.showModal(); }}><Eye size={16} />پیش‌نمایش</button>
+      <dialog ref={dialog} className={styles.preview} aria-label="پیش‌نمایش محتوا" onClose={() => setOpen(false)}>
+        <div className={styles.blockHeader}>
+          <strong>پیش‌نمایش محتوا</strong>
+          <button className={styles.secondary} onClick={() => dialog.current.close()}><X size={16} />بستن</button>
+        </div>
+        <div onClickCapture={(event) => { if (event.target.closest("a")) event.preventDefault(); }}>
+          {open && (page ? <PageArticle page={item} site={site} /> : <NewsArticle article={item} />)}
+        </div>
+      </dialog>
+    </>
   );
 }
 
@@ -96,6 +111,11 @@ export function Editor({ published }) {
   const section = sections[key];
   const items = section.list ? draft[key] : null;
   const item = items ? items[selected] : draft[key];
+  const isNews = key === "stories" || key === "photoReports";
+  const isBuilder = key === "pages";
+  const savedItem = (isNews || isBuilder) && saved.content[key].find((entry) => entry.id === item?.id);
+  const invalidPath = message?.section === key && (message.index ?? 0) === selected ? message.path : null;
+  const suggestedSlug = isNews && item && !savedItem ? slugFromTitle(item.title) : "";
 
   useEffect(() => {
     if (!dirty) return;
@@ -107,6 +127,12 @@ export function Editor({ published }) {
     window.addEventListener("beforeunload", preventUnload);
     return () => window.removeEventListener("beforeunload", preventUnload);
   }, [dirty]);
+
+  useEffect(() => {
+    if (message?.path && !busy) {
+      document.querySelector('[aria-invalid="true"]')?.focus();
+    }
+  }, [message, busy]);
 
   function changeSection(next) {
     setKey(next);
@@ -132,7 +158,8 @@ export function Editor({ published }) {
     const id = `${section.prefix}-${crypto.randomUUID().replaceAll("-", "")}`;
     const entry = Object.entries(section.fields).reduce((current, [path, field]) =>
       setField(current, path, field.choices ? Object.keys(field.choices)[0] : ""), { id });
-    updateList([...items, entry], items.length);
+    flushSync(() => updateList([...items, entry], items.length));
+    document.getElementById("field-title")?.focus();
   }
 
   function moveItem(offset) {
@@ -145,7 +172,11 @@ export function Editor({ published }) {
   async function publish() {
     setBusy(true);
     setMessage(null);
-    const result = await submit("publish", { content: draft, revision: saved.revision });
+    const photoReports = draft.photoReports.map((report) => {
+      if (report.slug || saved.content.photoReports.some((entry) => entry.id === report.id)) return report;
+      return { ...report, slug: slugFromTitle(report.title) };
+    });
+    const result = await submit("publish", { content: { ...draft, photoReports }, revision: saved.revision });
     if (result.error) {
       if (result.section) {
         setKey(result.section);
@@ -189,47 +220,67 @@ export function Editor({ published }) {
 
       <div className={styles.workspace}>
         <nav className={styles.nav} aria-label="بخش‌های قابل ویرایش">
-          {Object.entries(sections).map(([name, config]) => (
-            <button type="button" key={name} aria-current={key === name ? "true" : undefined} disabled={busy} onClick={() => changeSection(name)}>
-              {config.label}
-            </button>
-          ))}
+          {Object.entries(sections).map(([name, config]) => {
+            const Icon = sectionIcons[name];
+            return (
+              <button type="button" key={name} aria-current={key === name ? "true" : undefined} disabled={busy} onClick={() => changeSection(name)}>
+                <Icon size={17} aria-hidden="true" />{config.label}
+              </button>
+            );
+          })}
         </nav>
 
         <section className={styles.editor} aria-labelledby="section-title">
           <div className={styles.sectionHeader}>
             <h2 id="section-title">{section.label}</h2>
-            {section.prefix && <button className={styles.secondary} disabled={busy || items.length >= maxItems} onClick={addItem}><Plus size={16} aria-hidden="true" /> افزودن مورد</button>}
+            <div className={styles.toolbar}>
+              {savedItem && (
+                <a className={styles.secondary} target="_blank" rel="noopener"
+                  href={isBuilder ? pagePath(saved.content.pages, savedItem) : newsPath(savedItem)}>
+                  نسخه منتشرشده <ArrowUpLeft size={16} />
+                </a>
+              )}
+              {(isBuilder || isNews) && item && <ContentPreview page={isBuilder} site={draft} item={item} />}
+              {section.prefix && <button className={styles.secondary} disabled={busy || items.length >= maxItems} onClick={addItem}><Plus size={16} aria-hidden="true" />{isNews ? "افزودن خبر" : "افزودن مورد"}</button>}
+            </div>
           </div>
-          <div className={items ? styles.columns : undefined}>
-            {items && (
-              <div className={styles.entries} aria-label="موارد این بخش">
-                {!items.length && <p>برای شروع یک مورد اضافه کنید.</p>}
-                {items.map((entry, index) => (
-                  <button type="button" key={entry.id ?? index} aria-current={selected === index ? "true" : undefined} onClick={() => setSelected(index)} disabled={busy}>
-                    {entry.title || entry.label || "مورد تازه"}
-                  </button>
-                ))}
-              </div>
-            )}
-            {item && (
-              <fieldset className={styles.fields} disabled={busy}>
-                <legend className="sr-only">فیلدهای محتوا</legend>
-                {Object.entries(section.fields).map(([path, field]) => (
-                  <Field key={path} path={path} field={field} value={getField(item, path)} onChange={updateField}
-                    invalid={message?.section === key && (message.index ?? 0) === selected && message.path === path} />
-                ))}
-                {section.prefix && (
-                  <div className={styles.toolbar}>
-                    <button type="button" className={styles.secondary} disabled={selected === 0} onClick={() => moveItem(-1)}><ArrowUp size={16} aria-hidden="true" /> بالاتر</button>
-                    <button type="button" className={styles.secondary} disabled={selected === items.length - 1} onClick={() => moveItem(1)}><ArrowDown size={16} aria-hidden="true" /> پایین‌تر</button>
-                    <button type="button" className={styles.danger} disabled={items.length <= (section.min ?? 0)}
-                      onClick={() => updateList(items.filter((_, index) => index !== selected), Math.max(0, Math.min(selected, items.length - 2)))}><Trash2 size={16} aria-hidden="true" /> حذف مورد</button>
+          {isBuilder ? (
+            <PageBuilder site={draft} selected={selected} onSelect={setSelected} onChange={updateList} busy={busy} invalidPath={invalidPath} />
+          ) : (
+            <div className={items ? styles.columns : undefined}>
+              {items && (
+                <div className={styles.entries} aria-label="موارد این بخش">
+                  {isNews && <a href="/news" className={styles.secondary} target="_blank" rel="noopener">آرشیو اخبار <ArrowUpLeft size={16} /></a>}
+                  {!items.length && <p>برای شروع یک مورد اضافه کنید.</p>}
+                  {items.map((entry, index) => (
+                    <button type="button" key={entry.id ?? index} aria-current={selected === index ? "true" : undefined} onClick={() => setSelected(index)} disabled={busy}>
+                      {entry.title || entry.label || "مورد تازه"}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {item && (
+                <fieldset className={styles.fields} disabled={busy}>
+                  <legend className="sr-only">فیلدهای محتوا</legend>
+                  <div className={isNews ? styles.newsFields : styles.fields}>
+                    {Object.entries(section.fields).map(([path, field]) => (
+                      <Field key={path} path={path} field={field} value={getField(item, path)} onChange={updateField}
+                        placeholder={path === "slug" ? suggestedSlug || item.id : undefined} invalid={invalidPath === path} />
+                    ))}
                   </div>
-                )}
-              </fieldset>
-            )}
-          </div>
+                  {isNews && <div className={styles.path} dir="ltr">{newsPath({ ...item, slug: item.slug || suggestedSlug })}</div>}
+                  {section.prefix && (
+                    <div className={styles.toolbar}>
+                      <button type="button" className={styles.secondary} disabled={selected === 0} onClick={() => moveItem(-1)}><ArrowUp size={16} aria-hidden="true" /> بالاتر</button>
+                      <button type="button" className={styles.secondary} disabled={selected === items.length - 1} onClick={() => moveItem(1)}><ArrowDown size={16} aria-hidden="true" /> پایین‌تر</button>
+                      <button type="button" className={styles.danger} disabled={items.length <= (section.min ?? 0)}
+                        onClick={() => updateList(items.filter((_, index) => index !== selected), Math.max(0, Math.min(selected, items.length - 2)))}><Trash2 size={16} aria-hidden="true" /> حذف مورد</button>
+                    </div>
+                  )}
+                </fieldset>
+              )}
+            </div>
+          )}
           <div className={styles.publish}>
             <div aria-live="polite">
               {message?.error && <p className={styles.error}>{message.error}</p>}

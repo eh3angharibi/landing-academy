@@ -1,23 +1,13 @@
-import { assetPath } from "./asset-path";
-import Image from "next/image";
-import { ArrowUpLeft, Captions, ImageIcon, Quote, Video } from "lucide-react";
+import slides from "../content/slides.json";
+import { Captions, ImageIcon, Quote, Video } from "lucide-react";
 import { getSite } from "../content/get-site";
 import { serviceIcons } from "./content";
-import { LatestNews, Navigation, ServiceDetail, Spotlight } from "./interactions";
+import { ServiceDetail, Spotlight } from "./interactions";
 import { NewsAndNotices } from "./news";
 import { ManagementResources } from "./management";
-import { SiteFooter } from "./footer";
+import { SiteFrame } from "./site-frame";
 
 const quickIcons = [ImageIcon, Quote, Video, Captions];
-
-function Brand({ brand, organization }) {
-  return (
-    <a className="brand" href="#home">
-      <Image className="brand-mark" src={assetPath("/media/logo.svg")} alt="" width={36} height={36} />
-      <span><strong>{brand}</strong><small>{organization}</small></span>
-    </a>
-  );
-}
 
 function SectionTitle({ id, children }) {
   return (
@@ -33,26 +23,13 @@ export async function generateMetadata() {
 }
 
 export default async function Home() {
-  const { identity, navigation, quickLinks, services, stories, photoReports, notices, note, collections, managementServices, footer } = await getSite();
+  const site = await getSite();
+  const { identity, quickLinks, services, notices, note, collections, managementServices, footer } = site;
+  const stories = site.stories.map(({ body, ...summary }) => summary);
+  const photoReports = site.photoReports.slice(0, 3).map(({ body, ...summary }) => summary);
 
   return (
-    <>
-      <a className="skip-link" href="#main">رفتن به محتوای اصلی</a>
-      <header id="home">
-        <div className="announcement">
-          <div className="shell">
-            <Brand brand={identity.brand} organization={identity.organization} />
-            <LatestNews href="#training" text={identity.announcement} />
-            <a href="#services" className="button header-portal">{identity.portalLabel} <ArrowUpLeft size={16} aria-hidden="true" /></a>
-          </div>
-        </div>
-        <div className="site-header">
-          <div className="shell header-inner">
-            <Navigation navigation={navigation} />
-          </div>
-        </div>
-      </header>
-
+    <SiteFrame site={site} current="/">
       <main id="main" tabIndex={-1}>
         <section className="hero" aria-labelledby="services-title">
           <div className="hero-grid grid grid-cols-1 items-stretch md:grid-cols-[minmax(0,.94fr)_minmax(0,1.06fr)]">
@@ -64,14 +41,14 @@ export default async function Home() {
                     const Icon = serviceIcons[icon];
                     return (
                       <li key={id}>
-                        <ServiceDetail id={id} title={title} action={action || undefined} detail={detail} email={footer.email}><Icon size={22} strokeWidth={1.55} aria-hidden="true" /></ServiceDetail>
+                        <ServiceDetail id={id} title={title} action={action || undefined} detail={detail}><Icon size={22} strokeWidth={1.55} aria-hidden="true" /></ServiceDetail>
                       </li>
                     );
                   })}
                 </ul>
               </div>
             </div>
-            <Spotlight slides={[stories[2], stories[0], stories[1]]} />
+            <Spotlight slides={slides} />
           </div>
           <nav aria-label="دسترسی سریع" className="quick-access grid grid-cols-2 md:grid-cols-4">
             {quickLinks.map(({ label, href }, index) => {
@@ -81,11 +58,9 @@ export default async function Home() {
           </nav>
         </section>
 
-        <NewsAndNotices stories={stories} photoReports={photoReports} centerNotices={[...notices, stories[2]]} heading={<SectionTitle id="news-title">{identity.newsTitle}</SectionTitle>} />
+        <NewsAndNotices stories={stories} photoReports={photoReports} centerNotices={notices} heading={<SectionTitle id="news-title">{identity.newsTitle}</SectionTitle>} />
         <ManagementResources editorial={[note, stories[0], stories[1]]} collections={collections} services={managementServices} email={footer.email} />
       </main>
-
-      <SiteFooter brand={identity.brand} contact={footer} />
-    </>
+    </SiteFrame>
   );
 }

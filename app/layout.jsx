@@ -1,5 +1,6 @@
 import { assetPath } from "./asset-path";
 import "./globals.css";
+import "./inner-pages.css";
 import defaults from "../content/site.json";
 
 export const metadata = {

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "growth-center",
+    "title": "دانستنی‌های لازم برای حضور در مرکز رشد",
+    "image": "/media/growth-center.png",
+    "alt": "دو نفر در جلسه‌ای در اتاق آبی‌رنگ مرکز رشد"
+  },
+  {
+    "id": "chamran-one",
+    "objectPosition": "center top",
+    "title": "گزارش برگزاری طرح چمران یک",
+    "image": "/media/chamran-one.jpg",
+    "alt": "امضای پوستر فراخوان شناسایی استعدادهای مدیریتی"
+  },
+  {
+    "id": "foundation-advice",
+    "objectPosition": "center top",
+    "title": "نکات با اهمیت ریاست محترم بنیاد برای مستعدین بنیاد",
+    "image": "/media/foundation-advice.jpg",
+    "alt": "مطالعه یادداشت در جمع حاضران نشست بنیاد"
+  }
+]

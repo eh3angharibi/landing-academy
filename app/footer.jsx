@@ -1,15 +1,24 @@
 import { assetPath } from "./asset-path";
 import Image from "next/image";
+import Link from "next/link";
 import { ArrowUp, ArrowUpLeft, Mail, Phone } from "lucide-react";
 const persianDigits = "۰۱۲۳۴۵۶۷۸۹";
 const displayPhone = (number) => number.replace(/[0-9]/g, (digit) => persianDigits[digit]);
 
-const logoSizes = [[68, 76], [108, 62], [126, 67], [82, 71], [152, 70], [87, 85]];
+// https://www.sksco.ir/themes/frontend/sksco/files/images/footer-svg/Asset-13.svg through Asset-18.svg
+const companies = [
+  ["nahavand", "سیمان نهاوند"],
+  ["ilam", "سیمان ایلام"],
+  ["hegmatan", "سیمان هگمتان"],
+  ["tehran", "سیمان تهران"],
+  ["kaveh-aluminium", "آلومینیوم کاوه"],
+  ["ghaleganj", "آهک کاوه قلعه‌گنج"],
+];
 const awards = [1, 2, 3];
 const footerGroups = (email) => [
   {
     title: "پیوندها",
-    links: [["صفحه اصلی", "#home"], ["اخبار و رسانه", "#news"], ["یادداشت‌ها و تحلیل‌ها", "#management-note"], ["اطلاعات تماس", "#contact-details"]],
+    links: [["صفحه اصلی", "/"], ["آرشیو اخبار", "/news"], ["نقشه سایت", "/pages"], ["یادداشت‌ها و تحلیل‌ها", "#management-note"], ["اطلاعات تماس", "#contact-details"]],
   },
   {
     title: "خدمات مرکز",
@@ -25,16 +34,20 @@ function FooterHeading({ children }) {
   return <h2 className="footer-heading"><span aria-hidden="true" />{children}</h2>;
 }
 
-export function SiteFooter({ brand, contact }) {
+export function SiteFooter({ brand, contact, home }) {
   const { email, about, address, hours, phone, secondaryPhone, supportPhone } = contact;
-  const logos = logoSizes.map(([width, height], index) => (
-    <Image key={width} src={assetPath(`/media/footer-logo-${index + 1}.webp`)} alt="" width={width} height={height} />
+  function destination(href) {
+    if (!home && href.startsWith("#") && href !== "#contact-details") return "/" + href;
+    return href;
+  }
+  const logos = companies.map(([slug, name]) => (
+    <Image key={slug} src={assetPath(`/media/company-${slug}.svg`)} alt={name} width={130} height={128} />
   ));
 
   return (
     <footer id="contact" className="footer">
       <div className="footer-marks">
-        <div className="footer-shell footer-logo-viewport" role="img" aria-label="نشان‌های سازمانی مرکز">
+        <div className="footer-shell footer-logo-viewport" role="group" aria-label="شرکت‌های زیرمجموعه بنیاد مستضعفان">
           <div className="footer-logo-group">{logos}</div>
           <div className="footer-logo-group" aria-hidden="true">{logos}</div>
         </div>
@@ -45,7 +58,7 @@ export function SiteFooter({ brand, contact }) {
           <div id="footer-about">
             <FooterHeading>درباره ما</FooterHeading>
             <p>{about}</p>
-            <a className="button footer-more" href="#services">اطلاعات بیشتر <ArrowUpLeft size={15} aria-hidden="true" /></a>
+            <Link className="button footer-more" href={destination("#services")}>اطلاعات بیشتر <ArrowUpLeft size={15} aria-hidden="true" /></Link>
           </div>
           <div>
             <FooterHeading>جوایز</FooterHeading>
@@ -58,16 +71,16 @@ export function SiteFooter({ brand, contact }) {
           <div id="contact-details">
             <FooterHeading>اطلاعات تماس</FooterHeading>
             <address>
-              <p>{address}</p>
+              <p><a href="https://www.waze.com/live-map/directions/bnyad-mstdhafan-anqlab-aslamy-24-w%2C-soleimani-hwy-thran?to=place.w.33685861.336989686.12223858" target="_blank" rel="noopener noreferrer">{address}</a></p>
               <dl className="footer-contact-list">
                 <div><dt>ساعت کاری</dt><dd>{hours}</dd></div>
-                <div><dt>تلفن تماس</dt><dd><a href={`tel:${phone}`}>{displayPhone(phone)}</a><a href={`tel:${secondaryPhone}`}>{displayPhone(secondaryPhone)}</a></dd></div>
-                <div><dt>سامانه پاسخگویی</dt><dd><a href={`tel:${supportPhone}`}>{displayPhone(supportPhone)}</a></dd></div>
+                <div><dt>تلفن تماس</dt><dd><a href={`tel:${phone}`}>{displayPhone(phone)}</a>{secondaryPhone && <a href={`tel:${secondaryPhone}`}>{displayPhone(secondaryPhone)}</a>}</dd></div>
+                {supportPhone && <div><dt>سامانه پاسخگویی</dt><dd><a href={`tel:${supportPhone}`}>{displayPhone(supportPhone)}</a></dd></div>}
                 <div><dt>پست الکترونیکی</dt><dd><a href={`mailto:${email}`}><bdi>{email}</bdi></a></dd></div>
               </dl>
             </address>
             <div className="footer-contact-actions">
-              <a href={`tel:${phone}`} aria-label="تماس تلفنی با مرکز"><Phone size={16} /></a>
+              <a href={`tel:${phone}`} aria-label="تماس تلفنی با بنیاد مستضعفان"><Phone size={16} /></a>
               <a href={`mailto:${email}`} aria-label="ارسال ایمیل به مرکز"><Mail size={17} /></a>
             </div>
           </div>
@@ -79,7 +92,7 @@ export function SiteFooter({ brand, contact }) {
           {footerGroups(email).map(({ title, links }) => (
             <div key={title}>
               <FooterHeading>{title}</FooterHeading>
-              <ul>{links.map(([label, href]) => <li key={label}><a href={href}>{label}</a></li>)}</ul>
+              <ul>{links.map(([label, href]) => <li key={label}><Link href={destination(href)}>{label}</Link></li>)}</ul>
             </div>
           ))}
         </div>

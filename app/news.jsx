@@ -1,8 +1,11 @@
 "use client";
 
+import { ContentPhoto } from "./content-photo";
 import { assetPath } from "./asset-path";
 import Image from "next/image";
-import { useRef, useState } from "react";
+import Link from "next/link";
+import { newsPath, storyPhoto } from "../content/structure";
+import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CalendarDays, FilePenLine, X } from "lucide-react";
 
 function CarouselControls({ items, selected, onSelect, vertical = false, label }) {
@@ -13,7 +16,9 @@ function CarouselControls({ items, selected, onSelect, vertical = false, label }
   return (
     <div className={`slide-controls news-controls${vertical ? " notice-controls" : ""}`} role="group" aria-label={label}>
       <button type="button" className="icon-button" aria-label="مورد قبلی" onClick={() => step(-1)}><Previous size={14} /></button>
-      {items.map(({ id, title }, index) => (
+      {vertical && items.length > 3 ? (
+        <span aria-live="polite" dir="ltr">{(selected + 1).toLocaleString("fa-IR")}/{items.length.toLocaleString("fa-IR")}</span>
+      ) : items.map(({ id, title }, index) => (
         <button type="button" key={id} className="slide-dot" aria-label={title} aria-pressed={index === selected} onClick={() => onSelect(index)} />
       ))}
       <button type="button" className="icon-button" aria-label="مورد بعدی" onClick={() => step(1)}><Next size={14} /></button>
@@ -21,16 +26,57 @@ function CarouselControls({ items, selected, onSelect, vertical = false, label }
   );
 }
 
-function OlderStory({ story, onRead }) {
+function FeaturedPhotos({ photos, index, setIndex }) {
+  const track = useRef(null);
+
+  function select(position) {
+    const el = track.current;
+    el.scrollTo({ left: -position * el.clientWidth });
+  }
+
+  useEffect(() => {
+    const el = track.current;
+    function wheel(event) {
+      if (event.ctrlKey || !event.deltaY || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+      const next = index + Math.sign(event.deltaY);
+      if (next < 0 || next >= el.children.length) return;
+      event.preventDefault();
+      select(next);
+    }
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, [index]);
+
+  return (
+    <div className="featured-image content-photo">
+      <div className="featured-track" dir="rtl" ref={track}
+        onScroll={({ currentTarget: el }) => setIndex(Math.round(Math.abs(el.scrollLeft) / el.clientWidth))}>
+        {photos.map((photo, position) => (
+          <div className="content-photo" key={position}>
+            <ContentPhoto item={photo} sizes="(max-width: 767px) 100vw, (max-width: 1440px) 50vw, 700px" />
+          </div>
+        ))}
+      </div>
+      {photos.length > 1 && <CarouselControls items={photos.map((photo, id) => ({ id, title: photo.alt }))} selected={index} onSelect={select} label="تصاویر خبر" />}
+    </div>
+  );
+}
+
+function OlderStory({ story }) {
+  const photo = storyPhoto(story);
   return (
     <article id={story.id} className="older-story">
-      <div className="older-image photo-placeholder" aria-hidden="true" />
+      {photo.image && (
+        <Link href={newsPath(story)} className="older-image content-photo" aria-label={story.title} tabIndex={-1}>
+          <ContentPhoto item={photo} sizes="175px" />
+        </Link>
+      )}
       <div className="older-copy">
         <p><FilePenLine size={14} aria-hidden="true" />{story.description}</p>
-        <h3>{story.title}</h3>
+        <h3><Link href={newsPath(story)}>{story.title}</Link></h3>
         <div className="older-meta">
           <span><CalendarDays size={13} aria-hidden="true" />{story.date?.label || story.label}</span>
-          <button type="button" onClick={() => onRead(story)}>ادامه مطلب<span className="sr-only"> {story.title}</span></button>
+          <Link href={newsPath(story)}>ادامه مطلب<span className="sr-only"> {story.title}</span></Link>
         </div>
       </div>
     </article>
@@ -39,27 +85,18 @@ function OlderStory({ story, onRead }) {
 
 export function NewsAndNotices({ heading, stories: featuredStories, photoReports, centerNotices }) {
   const [leadership, council, training] = featuredStories;
-  const olderStories = [council, ...photoReports.slice(0, 3), training];
-  const archive = [leadership, council, ...photoReports, training];
-  const [featuredIndex, setFeaturedIndex] = useState(0);
+  const olderStories = [council, ...photoReports, training];
   const [noticeIndex, setNoticeIndex] = useState(0);
   const [openedStory, setOpenedStory] = useState(null);
-  const [showArchive, setShowArchive] = useState(false);
   const dialog = useRef(null);
-  const archiveHeading = useRef(null);
-  const archiveTrigger = useRef(null);
-  const featured = featuredStories[featuredIndex];
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const photos = [{ ...leadership, ...storyPhoto(leadership) }, ...(leadership.extraPhotos ?? [])];
+  const featured = photos[photoIndex] ?? leadership;
   const notice = centerNotices[noticeIndex];
 
   function readStory(story) {
     setOpenedStory(story);
     dialog.current.showModal();
-  }
-
-  function openArchive(event) {
-    archiveTrigger.current = event.currentTarget;
-    setShowArchive(true);
-    requestAnimationFrame(() => archiveHeading.current?.focus());
   }
 
   function updateScroll(event) {
@@ -72,17 +109,18 @@ export function NewsAndNotices({ heading, stories: featuredStories, photoReports
     <>
       <section id="news" className="news" aria-labelledby="news-title">
         <div className="news-shell">
-          {heading}
+          <div className="news-heading">
+            {heading}
+            <Link className="archive-link" href="/news">آرشیو اخبار <ArrowLeft size={16} aria-hidden="true" /></Link>
+          </div>
           <div className="news-grid grid gap-6 md:grid-cols-[minmax(0,1.12fr)_minmax(0,.88fr)]">
             <div className="featured-news">
               <article id="leadership" className="featured-story">
-                <div className="featured-image photo-placeholder">
-                  <CarouselControls items={featuredStories} selected={featuredIndex} onSelect={setFeaturedIndex} label="خبرهای شاخص" />
-                </div>
+                <FeaturedPhotos photos={photos} index={photoIndex} setIndex={setPhotoIndex} />
                 <div className="featured-copy" aria-live="polite">
                   <div className="featured-title">
                     <FilePenLine size={18} aria-hidden="true" />
-                    <h3>{featuredIndex === 0 ? "گزارش اختصاصی از برگزاری " : ""}{featured.title}</h3>
+                    <h3><Link href={newsPath(leadership)}>{featured.title}</Link></h3>
                     {featured.date?.label && <time dateTime={featured.date.iso}>{featured.date.label}</time>}
                   </div>
                   <p>{featured.description}</p>
@@ -91,37 +129,26 @@ export function NewsAndNotices({ heading, stories: featuredStories, photoReports
             </div>
             <div className="older-news">
               <div className="news-list" role="region" aria-label="خبرهای قبلی" tabIndex={0} onScroll={updateScroll}>
-                {olderStories.map((story) => <OlderStory key={story.id} story={story} onRead={readStory} />)}
-                <button type="button" className="more-news" aria-expanded={showArchive} aria-controls="media-archive" onClick={openArchive}>نمایش بیشتر <ArrowLeft size={16} aria-hidden="true" /></button>
+                {olderStories.map((story) => <OlderStory key={story.id} story={story} />)}
+                <Link href="/news" className="more-news">نمایش بیشتر <ArrowLeft size={16} aria-hidden="true" /></Link>
               </div>
               <span className="news-scroll-track" aria-hidden="true"><i /></span>
             </div>
           </div>
-
-          <section className="media-archive" id="media-archive" hidden={!showArchive} aria-labelledby="archive-title">
-            <div className="archive-heading">
-              <h3 id="archive-title" tabIndex={-1} ref={archiveHeading}>آرشیو رسانه</h3>
-              <button type="button" className="icon-button" aria-label="بستن آرشیو رسانه" onClick={() => {
-                setShowArchive(false);
-                archiveTrigger.current?.focus();
-              }}><X size={18} /></button>
-            </div>
-            <ul>{archive.map((story) => (
-              <li key={story.id}><button type="button" onClick={() => readStory(story)}>{story.title}<ArrowLeft size={16} aria-hidden="true" /></button></li>
-            ))}</ul>
-          </section>
         </div>
       </section>
 
-      <section className="center-notice" aria-label="اطلاع‌رسانی‌های مرکز">
-        <Image className="notice-mark" src={assetPath("/media/logo.svg")} alt="" width={86} height={86} />
+      {notice && <section className="center-notice" aria-label="اطلاع‌رسانی‌های مرکز">
+        <Image className="notice-mark" src={assetPath("/media/mark.png")} alt="بنیاد مستضعفان انقلاب اسلامی" width={43} height={59} />
         <div className="notice-content" aria-live="polite">
           <h2>اطلاع‌رسانی: {notice.title}</h2>
           <p>{notice.description}</p>
           <button type="button" className="notice-more" onClick={() => readStory(notice)}>بیشتر بخوانید</button>
         </div>
-        <CarouselControls items={centerNotices} selected={noticeIndex} onSelect={setNoticeIndex} vertical label="اطلاعیه‌ها" />
-      </section>
+        {centerNotices.length > 1 && (
+          <CarouselControls items={centerNotices} selected={noticeIndex} onSelect={setNoticeIndex} vertical label="اطلاعیه‌ها" />
+        )}
+      </section>}
 
       <dialog ref={dialog} className="service-dialog news-dialog" aria-labelledby="news-dialog-title">
         <form method="dialog"><button type="submit" className="icon-button dialog-close" aria-label="بستن مطلب"><X size={20} /></button></form>
@@ -129,7 +156,9 @@ export function NewsAndNotices({ heading, stories: featuredStories, photoReports
           <>
             <h3 id="news-dialog-title">{openedStory.title}</h3>
             {openedStory.image && (
-              <div className="dialog-news-image photo-placeholder" aria-hidden="true" />
+              <div className="dialog-news-image content-photo">
+                <ContentPhoto item={openedStory} sizes="(max-width: 600px) 90vw, 540px" />
+              </div>
             )}
             <p>{openedStory.description}</p>
           </>

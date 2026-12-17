@@ -1,5 +1,8 @@
 "use client";
 
+import { portalUrl } from "./content";
+import { ContentPhoto } from "./content-photo";
+import { assetPath } from "./asset-path";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Menu, X } from "lucide-react";
@@ -34,7 +37,7 @@ export function LatestNews({ href, text }) {
   );
 }
 
-export function Navigation({ navigation }) {
+export function Navigation({ navigation, current }) {
   const [open, setOpen] = useState(false);
   const toggle = useRef(null);
 
@@ -49,10 +52,8 @@ export function Navigation({ navigation }) {
         {open ? <X /> : <Menu />}
       </button>
       <nav aria-label="منوی اصلی" id="navigation" className={open ? "navigation is-open" : "navigation"}>
-        {navigation.map(({ label, hash }) => hash === "#statistics" ? (
-          <Link href="/statistics" key={hash} onClick={() => setOpen(false)}>{label}</Link>
-        ) : (
-          <a href={hash} key={hash} onClick={() => setOpen(false)}>{label}</a>
+        {navigation.map(({ label, href }) => (
+          <Link href={href} key={href} aria-current={href === current ? "page" : undefined} onClick={() => setOpen(false)}>{label}</Link>
         ))}
       </nav>
     </div>
@@ -66,10 +67,12 @@ export function Spotlight({ slides }) {
 
   return (
     <section id="events" className="spotlight" aria-label="رویدادهای منتخب">
-      <div className="spotlight-image photo-placeholder" aria-hidden="true" />
+      <div className="content-photo">
+        <ContentPhoto item={slide} sizes="(max-width: 767px) 100vw, (max-width: 1440px) 48vw, 660px" eager />
+      </div>
       <div className="spotlight-caption">
         <div aria-live="polite" className="spotlight-copy">
-          <a href={`#${slide.id}`}><strong>{slide.label}:</strong> {slide.title}</a>
+          <a href={assetPath(slide.image)}>{slide.title}</a>
         </div>
         <div className="slide-controls">
           <button type="button" className="icon-button" aria-label="رویداد قبلی" onClick={() => step(-1)}><ArrowRight size={13} /></button>
@@ -83,10 +86,15 @@ export function Spotlight({ slides }) {
   );
 }
 
-export function ServiceDetail({ id, title, detail, action = "ورود به صفحه", email, children }) {
+export function ServiceDetail({ id, title, detail, action = "ورود به صفحه", children }) {
   const dialog = useRef(null);
   const trigger = useRef(null);
   const labelId = `${id}-title`;
+  if (action === "ورود به سامانه") return (
+    <a className="service-action flex w-full items-center text-right" href={portalUrl}>
+      {children}<span>{title}</span><small className="ms-auto">{action}</small>
+    </a>
+  );
 
   return (
     <>
@@ -99,7 +107,7 @@ export function ServiceDetail({ id, title, detail, action = "ورود به صف�
         </form>
         <h3 id={labelId}>{title}</h3>
         <p>{detail}</p>
-        <a className="button button-primary" href={`mailto:${email}?subject=${encodeURIComponent(title)}`}>ارسال درخواست <ArrowLeft size={17} aria-hidden="true" /></a>
+        <a className="button button-primary" href={portalUrl}>ورود به سامانه <ArrowLeft size={17} aria-hidden="true" /></a>
       </dialog>
     </>
   );
